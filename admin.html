@@ -280,6 +280,7 @@ const COLLECTIONS = ['plan_projects', 'plan_tasks', 'plan_committees', 'plan_goa
 
 function drawComs(sel) {
   const box = $('a-coms'); box.replaceChildren(...coms.map((c) => { const l = el('label'); const i = el('input'); i.type = 'checkbox'; i.value = c.id; i.checked = (sel || []).includes(c.id); l.append(i, c.name); return l; }));
+  if (!coms.length) box.replaceChildren(el('p', 'قائمة اللجان فاضية لأن بيانات النظام ما استُوردت بعد. استوردي ملف البيانات من قسم «البيانات» تحت، وبعدها تظهر اللجان هنا.', 'note'));
   box.setAttribute('aria-disabled', String($('a-role').value === 'admin'));
 }
 $('a-role').addEventListener('change', () => drawComs([...document.querySelectorAll('#a-coms input:checked')].map((i) => i.value)));
