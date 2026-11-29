@@ -329,7 +329,10 @@ $('d-file').addEventListener('change', async (ev) => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   const line = $('d-line');
   try {
-    let txt; if (/\.gz$/i.test(f.name)) { txt = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text(); } else txt = await f.text();
+    // Check the gzip signature rather than the file name: some browsers unpack .gz on download but keep the name.
+    const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
+    let txt; if (head[0] === 0x1f && head[1] === 0x8b) { txt = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text(); } else txt = await f.text();
+    line.textContent = 'جاري قراءة الملف…';
     const j = JSON.parse(txt); const data = j.data || j; const jobs = [];
     for (const [c, docs] of Object.entries(data)) { if (!COLLECTIONS.includes(c)) continue; for (const [id, d] of Object.entries(docs)) jobs.push([c, id, d]); }
     if (!jobs.length) { line.textContent = 'الملف لا يحتوي بيانات معروفة.'; return; }
@@ -342,7 +345,7 @@ $('d-file').addEventListener('change', async (ev) => {
       line.textContent = `جاري الاستيراد… ${done} من ${jobs.length}`;
     }
     await flush(); line.textContent = `تم استيراد ${jobs.length} مستنداً.`; load();
-  } catch (e) { line.textContent = 'تعذر الاستيراد (' + (e.code || e.message) + ').'; }
+  } catch (e) { console.error(e); line.textContent = 'تعذر الاستيراد (' + (e.code || e.message) + ').'; say('تعذر الاستيراد: ' + (e.code || e.message), true); }
 });
 (async () => { await claude.use('user'); R = window.IHT_RAW; try { await load(); } catch (e) { say('تعذر تحميل الإعدادات (' + (e.code || e.message) + ').', true); } })();
 })();
