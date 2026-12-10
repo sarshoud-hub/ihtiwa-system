@@ -237,7 +237,7 @@ tr.tot td { border-top-color: var(--accent); color: var(--accent-ink); }
 
   <section class="card">
     <h2>إضافة شخص</h2>
-    <p class="note">«الإدارة» تشوف وتعدّل كل شي. «قائد لجنة» يشوف الخطة كاملة ويحدّث حالة مهام لجنته، ويشوف الهيكل وجوالات أعضاء لجنته فقط، وما تظهر له الموازنة. «مدير مشروع» يحدّث بيانات مشروعه وحالة مهامه، ويرفع إحصائياته، وما تظهر له الموازنة.</p>
+    <p class="note">«الإدارة» تشوف وتعدّل كل شي. «قائد لجنة» يشوف الخطة كاملة ويحدّث حالة مهام لجنته، ويشوف الهيكل وجوالات أعضاء لجنته فقط، وما تظهر له الموازنة. «مدير مشروع» يعدّل بيانات كل المشاريع ويحدّث حالة مهامها ويرفع إحصائياتها، وما تظهر له الموازنة ولا التسجيل.</p>
     <div class="fields">
       <label class="f">البريد الإلكتروني<input type="text" id="a-email" dir="ltr" placeholder="name@example.com" autocomplete="off"></label>
       <label class="f">الاسم (اختياري)<input type="text" id="a-name"></label>
@@ -279,10 +279,9 @@ let R, coms = [], projs = [], roles = [];
 const COLLECTIONS = ['plan_projects', 'plan_tasks', 'plan_committees', 'plan_goals', 'plan_school', 'plan_quarters', 'plan_meta', 'budget_budget', 'budget_history', 'com_committees', 'com_rosters', 'com_meta', 'reg_sys', 'reg_chunks', 'cal_days', 'stats_reports', 'roles'];
 
 function drawComs(sel) {
-  // Committees for a committee leader, plan projects for a project manager.
-  const pm = $('a-role').value === 'pm'; const list = pm ? projs : coms;
-  const box = $('a-coms'); box.replaceChildren(...list.map((c) => { const l = el('label'); const i = el('input'); i.type = 'checkbox'; i.value = c.id; i.checked = (sel || []).includes(c.id); l.append(i, c.name); return l; }));
-  if (pm && !projs.length) { box.replaceChildren(el('p', 'لا توجد مشاريع في الخطة بعد.', 'note')); return; }
+  // Only a committee leader is tied to committees; a project manager covers every project.
+  const box = $('a-coms'); box.style.display = $('a-role').value === 'leader' ? '' : 'none';
+  box.replaceChildren(...coms.map((c) => { const l = el('label'); const i = el('input'); i.type = 'checkbox'; i.value = c.id; i.checked = (sel || []).includes(c.id); l.append(i, c.name); return l; }));
   if (!coms.length) box.replaceChildren(el('p', 'قائمة اللجان فاضية لأن بيانات النظام ما استُوردت بعد. استوردي ملف البيانات من قسم «البيانات» تحت، وبعدها تظهر اللجان هنا.', 'note'));
   box.setAttribute('aria-disabled', String($('a-role').value === 'admin'));
 }
@@ -291,12 +290,12 @@ function drawRoles() {
   $('r-title').textContent = `الأشخاص المضافون (${roles.length + 1})`;
   const row = (r, fixed) => {
     const tr = el('tr'); const cs = el('td');
-    if (r.role === 'pm') (r.projects || []).forEach((id) => { const c = projs.find((x) => x.id === id); cs.append(el('span', c ? c.name : id, 'pill')); });
-    else (r.committees || []).forEach((id) => { const c = coms.find((x) => x.id === id); cs.append(el('span', c ? c.name : id, 'pill')); });
+    (r.committees || []).forEach((id) => { const c = coms.find((x) => x.id === id); cs.append(el('span', c ? c.name : id, 'pill')); });
     if (r.role === 'admin') cs.textContent = 'كل اللجان';
+    if (r.role === 'pm') cs.textContent = 'كل المشاريع';
     const act = el('td');
     if (!fixed) {
-      const e = el('button', 'تعديل', 'btn sm'); e.type = 'button'; e.onclick = () => { $('a-email').value = r.id; $('a-name').value = r.name || ''; $('a-role').value = r.role; drawComs(r.role === 'pm' ? r.projects : r.committees); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      const e = el('button', 'تعديل', 'btn sm'); e.type = 'button'; e.onclick = () => { $('a-email').value = r.id; $('a-name').value = r.name || ''; $('a-role').value = r.role; drawComs(r.committees); window.scrollTo({ top: 0, behavior: 'smooth' }); };
       const d = el('button', 'حذف', 'btn sm danger'); d.type = 'button'; d.onclick = async () => { if (!d.dataset.a) { d.dataset.a = 1; d.textContent = 'تأكيد الحذف'; return; } await R.fs.deleteDoc(R.fs.doc(R.db, 'roles', r.id)); say(`حُذف ${r.id}.`); load(); };
       act.append(e, ' ', d);
     } else act.append(el('span', 'المالك', 'mut'));
@@ -314,11 +313,10 @@ async function load() {
 $('a-add').addEventListener('click', async () => {
   const email = $('a-email').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(email)) { say('اكتب بريداً إلكترونياً صحيحاً.', true); return; }
   if (email === OWNER) { say('هذا حساب المالك وصلاحيته ثابتة.', true); return; }
-  const role = $('a-role').value; const ids = role === 'admin' ? [] : [...document.querySelectorAll('#a-coms input:checked')].map((i) => i.value);
+  const role = $('a-role').value; const ids = role !== 'leader' ? [] : [...document.querySelectorAll('#a-coms input:checked')].map((i) => i.value);
   if (role === 'leader' && !ids.length) { say('اختر لجنة واحدة على الأقل لقائد اللجنة.', true); return; }
-  if (role === 'pm' && !ids.length) { say('اختر مشروعاً واحداً على الأقل لمدير المشروع.', true); return; }
   const pick = (list) => ids.map((id) => (list.find((c) => c.id === id) || {}).name).filter(Boolean);
-  const doc = role === 'pm' ? { role, committees: [], names: [], projects: ids, projectNames: pick(projs) } : { role, committees: ids, names: pick(coms), projects: [], projectNames: [] };
+  const doc = { role, committees: ids, names: pick(coms) };
   try { await R.fs.setDoc(R.fs.doc(R.db, 'roles', email), { ...doc, name: $('a-name').value.trim(), updated: new Date().toISOString() }); say(`حُفظت صلاحية ${email}.`); $('a-email').value = ''; $('a-name').value = ''; load(); }
   catch (e) { say('تعذر الحفظ (' + (e.code || e.message) + ').', true); }
 });

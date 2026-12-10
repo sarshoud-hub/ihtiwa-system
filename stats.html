@@ -442,8 +442,6 @@ $('i-padd').onclick = addTag; $('i-partner').addEventListener('keydown', (e) => 
 function xrow(x) { const r = el('div', null, 'xr'); const a = el('input'); a.type = 'text'; a.placeholder = 'المؤشر (مثال: عدد السلال)'; a.value = x ? x.label : ''; a.setAttribute('aria-label', 'اسم المؤشر'); const b = el('input'); b.type = 'number'; b.min = 0; b.placeholder = 'العدد'; b.value = x ? x.value : ''; b.setAttribute('aria-label', 'العدد'); const d = el('button', '×', 'btn sm'); d.type = 'button'; d.setAttribute('aria-label', 'حذف المؤشر'); d.onclick = () => r.remove(); r.append(a, b, d); $('i-extra').append(r); }
 $('i-xadd').onclick = () => xrow();
 function openForm(r) {
-  // A project manager reports only on their own projects.
-  const I = window.IHT; if (I && I.role === 'pm' && !S.canEdit) { const mine = PROJECTS.filter((p) => (I.projects || []).includes(p.id)); $('i-proj').replaceChildren(new Option('اختر المشروع', ''), ...mine.map((p) => new Option(p.name, p.id))); }
   S.edit = r || null; $('m-t').textContent = r ? 'تعديل إحصائية مشروع' : 'رفع إحصائية مشروع';
   const pid = r ? (PROJECTS.some((p) => p.id === r.projectId) ? r.projectId : '__other') : '';
   $('i-proj').value = pid; $('i-other-l').hidden = pid !== '__other'; $('i-other').value = r && pid === '__other' ? r.projectName : '';

@@ -159,7 +159,7 @@
   }
   var ROLE_LABEL = { admin: 'الإدارة', leader: 'قائد لجنة', pm: 'مدير مشروع' };
   function adminOnlyUI() {
-    var scope = IHT.role === 'pm' ? 'صلاحيتك تشمل خطة 2027 ومهام مشروعك وإحصائياته.' : 'صلاحيتك تشمل خطة 2027 وهيكل اللجان ونظام التسجيل للجنتك.';
+    var scope = IHT.role === 'pm' ? 'صلاحيتك تشمل خطة 2027 وبيانات المشاريع ومهامها وإحصائياتها.' : 'صلاحيتك تشمل خطة 2027 وهيكل اللجان ونظام التسجيل للجنتك.';
     showGate('<h1>هذه الصفحة ليست ضمن صلاحيتك</h1><p>' + scope + '</p><a class="iht-btn pri" href="index.html" style="text-decoration:none">العودة لنظام الإدارة</a>');
   }
   function decorate() {
