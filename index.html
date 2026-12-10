@@ -335,7 +335,7 @@ label.f.wide { grid-column: 1 / -1; }
     </div>
     <div class="side-sec side-links">
       <span class="side-lab">صفحات مرتبطة</span>
-      <a href="budget.html" data-iht-admin hidden>موازنة 2027</a>
+      <a href="budget.html" data-iht-admin="pm" hidden>موازنة 2027</a>
       <a href="committees.html">هيكل اللجان</a>
       <a href="registration.html">نظام التسجيل</a>
       <a href="admin.html" data-iht-admin hidden>الإعدادات والصلاحيات</a>
@@ -933,7 +933,7 @@ function renderDrawer() {
   if (!p) { if (S.openProject) closeDrawer(); return; }
   d.replaceChildren();
   const head = el('div', null, 'head'); const tt = el('div'); tt.style.display = 'grid'; tt.style.gap = '4px'; tt.append(secTag(p.section)); const h = el('h2', p.name); h.id = 'dr-title'; h.style.fontSize = '1.2rem'; tt.append(h);
-  const acts = el('div', null, 'controls'); if (S.canEdit) { const e = el('button', 'تعديل', 'btn sm'); e.type = 'button'; e.addEventListener('click', () => openForm('project', p)); acts.append(e); }
+  const acts = el('div', null, 'controls'); if (S.canEdit || isMyProject(p.id)) { const e = el('button', 'تعديل', 'btn sm'); e.type = 'button'; e.addEventListener('click', () => openForm('project', p)); acts.append(e); }
   const c = el('button', 'إغلاق', 'btn sm'); c.type = 'button'; c.id = 'dr-close'; c.addEventListener('click', closeDrawer); acts.append(c);
   head.append(tt, acts); d.append(head);
   const dl = el('dl', null, 'dl'); const row = (k, v) => { dl.append(el('dt', k)); const dd = el('dd'); if (v instanceof Node) dd.append(v); else dd.textContent = v == null || v === '' ? '—' : v; dl.append(dd); };
@@ -972,10 +972,10 @@ function renderDrawer() {
   tb.append(th);
   if (!ts.length) tb.append(el('p', 'لا مهام لهذا المشروع بعد.', 'note'));
   else { const box = el('div', null, 'tbox'); box.style.maxHeight = '360px'; const tbl = el('table'); const hd = el('thead'); const hr = el('tr'); ['المهمة', 'اللجنة', 'الاستحقاق', 'الحالة'].forEach((x) => hr.append(el('th', x))); hd.append(hr); const bd = el('tbody');
-    ts.forEach((t) => { const tr = el('tr'); if (isLate(t)) tr.className = 'late'; const c1 = el('td'); const nb = el('button', t.title, 'linkish'); nb.type = 'button'; nb.addEventListener('click', () => openForm('task', t)); c1.append(nb); const cs = el('td'); cs.append(pill(t.status || 'لم تبدأ', tTone(t.status))); tr.append(c1, el('td', t.committee || '—', 'mut nw'), el('td', dShort(t.due), 'nw'), cs); bd.append(tr); });
+    ts.forEach((t) => { const tr = el('tr'); if (isLate(t)) tr.className = 'late'; const c1 = el('td'); const nb = el('button', t.title, 'linkish'); nb.type = 'button'; nb.addEventListener('click', () => openForm('task', t)); c1.append(nb); const cs = el('td'); if (S.canEdit || canStatus(t)) { const sel = el('select'); sel.setAttribute('aria-label', 'حالة ' + t.title); T_STATUS.forEach((x) => sel.append(new Option(x))); sel.value = t.status || 'لم تبدأ'; sel.addEventListener('change', () => save('tasks', t.id, { ...strip(t), status: sel.value }, 'حُدّثت الحالة.')); cs.append(sel); } else cs.append(pill(t.status || 'لم تبدأ', tTone(t.status))); tr.append(c1, el('td', t.committee || '—', 'mut nw'), el('td', dShort(t.due), 'nw'), cs); bd.append(tr); });
     tbl.append(hd, bd); box.append(tbl); tb.append(box); }
   d.append(tb);
-  if (S.regUrl) { const a = el('a', 'فتح نظام التسجيل لمعرفة أسماء المسجلين ↗'); a.href = S.regUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.fontSize = '.85rem'; d.append(a); }
+  if (S.regUrl && !(window.IHT && IHT.role === 'pm')) { const a = el('a', 'فتح نظام التسجيل لمعرفة أسماء المسجلين ↗'); a.href = S.regUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.fontSize = '.85rem'; d.append(a); }
 }
 
 // ---------- VOLUNTEERS
@@ -1080,7 +1080,8 @@ $('modal-ov').addEventListener('click', (e) => { if (e.target === $('modal-ov'))
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('modal-ov').hidden) closeModal(); else if (!$('drawer-ov').hidden) closeDrawer(); } });
 function openForm(kind, doc, preset) {
   const sc = SCHEMA[kind]; const m = $('modal'); m.replaceChildren();
-  const ro = !S.canEdit; const data = doc ? { ...doc } : { ...(kind === 'project' ? { status: 'مخطط', section: 'extra', committees: [], families: [] } : kind === 'task' ? { status: 'لم تبدأ', committee: 'الإدارة' } : kind === 'committee' ? { status: 'نشطة' } : kind === 'school' ? { kind: 'break' } : { unit: '%' }), ...(preset || {}) };
+  const pmEdit = !S.canEdit && kind === 'project' && doc && isMyProject(doc.id);
+  const ro = !S.canEdit && !pmEdit; const data = doc ? { ...doc } : { ...(kind === 'project' ? { status: 'مخطط', section: 'extra', committees: [], families: [] } : kind === 'task' ? { status: 'لم تبدأ', committee: 'الإدارة' } : kind === 'committee' ? { status: 'نشطة' } : kind === 'school' ? { kind: 'break' } : { unit: '%' }), ...(preset || {}) };
   if (ro && !doc) return;
   const h = el('h2', ro ? sc.title : (doc ? 'تعديل ' + sc.title : sc.title + ' جديد' + (kind === 'task' || kind === 'committee' ? 'ة' : ''))); h.id = 'mo-title'; m.append(h);
   const form = el('form'); form.noValidate = true; const fs = el('div', null, 'fields'); const inputs = {};
@@ -1090,7 +1091,8 @@ function openForm(kind, doc, preset) {
     else if (type === 'textarea') { inp = el('textarea'); inp.value = data[k] ?? ''; }
     else if (type === 'checks') { inp = el('div', null, 'checks'); const cur = new Set(data[k] || []); if (!o.opts.length) inp.append(el('span', 'لا خيارات متاحة.', 'mut')); o.opts.forEach((opt, i) => { const cl = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.value = opt; cb.checked = cur.has(opt); cb.id = `f-${kind}-${k}-${i}`; cb.disabled = ro; cl.append(cb, opt); inp.append(cl); }); }
     else { inp = el('input'); inp.type = type; inp.value = data[k] ?? ''; if (type === 'number') inp.step = 'any'; }
-    if (type !== 'checks') { inp.id = `f-${kind}-${k}`; inp.disabled = ro; }
+    const lock = ro || (pmEdit && PM_LOCKED.includes(k));
+    if (type !== 'checks') { inp.id = `f-${kind}-${k}`; inp.disabled = lock; } else if (lock) inp.querySelectorAll('input').forEach((c) => { c.disabled = true; });
     inputs[k] = [inp, type, o]; l.append(inp);
     if (type === 'date' && HF) { const hint = el('span', '', 'hint'); const upd = () => { hint.textContent = inp.value ? 'يوافق ' + hijri(inp.value) : 'التاريخ بالميلادي، ويظهر هنا ما يوافقه بالهجري'; }; upd(); inp.addEventListener('input', upd); inp.addEventListener('change', upd); l.append(hint); }
     fs.append(l);
@@ -1101,7 +1103,7 @@ function openForm(kind, doc, preset) {
   const left = el('div', null, 'controls'); const right = el('div', null, 'controls');
   if (!ro) { const sv = el('button', 'حفظ', 'btn primary'); sv.type = 'submit'; right.append(sv); }
   const cn = el('button', ro ? 'إغلاق' : 'إلغاء', 'btn'); cn.type = 'button'; cn.addEventListener('click', closeModal); right.append(cn);
-  if (!ro && doc) { const del = el('button', 'حذف', 'btn danger'); del.type = 'button'; del.addEventListener('click', async () => {
+  if (!ro && !pmEdit && doc) { const del = el('button', 'حذف', 'btn danger'); del.type = 'button'; del.addEventListener('click', async () => {
     if (!del.dataset.armed) { del.dataset.armed = '1'; const extra = kind === 'project' ? ` و${tasksOf(doc.id).length} مهمة تابعة له` : ''; del.textContent = `تأكيد حذف ${sc.title}${extra}`; return; }
     del.disabled = true;
     try { if (kind === 'project') { for (const t of tasksOf(doc.id)) await S.db.collection('tasks').doc(t.id).delete(); if (S.openProject === doc.id) closeDrawer(); }
@@ -1113,11 +1115,12 @@ function openForm(kind, doc, preset) {
     e.preventDefault(); if (ro) return;
     const out = doc ? strip(doc) : {};
     for (const [k, [inp, type, o]] of Object.entries(inputs)) {
-      if (type === 'checks') out[k] = [...inp.querySelectorAll('input:checked')].map((c) => c.value);
+      if (type === 'checks') { const opts = new Set(o.opts || []); out[k] = [...inp.querySelectorAll('input:checked')].map((c) => c.value); (data[k] || []).forEach((v) => { if (!opts.has(v) && !out[k].includes(v)) out[k].push(v); }); }
       else if (type === 'number') out[k] = inp.value === '' ? null : Number(inp.value);
       else out[k] = inp.value.trim();
       if (o.req && (out[k] == null || out[k] === '')) { err.hidden = false; err.textContent = `أدخل «${inp.closest('label').firstChild.textContent}».`; inp.focus(); return; }
     }
+    if (pmEdit) PM_LOCKED.forEach((k) => { if (k in doc) out[k] = doc[k]; else delete out[k]; });
     if (out.start && out.end && out.end < out.start) { err.hidden = false; err.textContent = 'تاريخ النهاية قبل البداية. صحّح أحد التاريخين.'; return; }
     if (out.start && out.due && out.due < out.start) { err.hidden = false; err.textContent = 'تاريخ الاستحقاق قبل تاريخ البدء.'; return; }
     out.updated = todayISO;
@@ -1129,7 +1132,10 @@ function openForm(kind, doc, preset) {
   setTimeout(() => { const f = m.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])') || cn; f.focus(); }, 0);
 }
 function errText(e) { const c = e && e.code; if (c === 'invalid_argument') return 'لا تملك صلاحية التعديل، أو أن البيانات غير صالحة.'; if (c === 'quota_exceeded') return 'امتلأت سعة قاعدة البيانات. احذف عناصر قديمة ثم أعد المحاولة.'; return 'تعذر الحفظ. تحقق من الاتصال وأعد المحاولة.'; }
-function canStatus(t) { const I = window.IHT; return !!(I && I.role === 'leader' && t && (I.names || []).includes(t.committee)); }
+function canStatus(t) { const I = window.IHT; if (!I || !t) return false; if (I.role === 'leader') return (I.names || []).includes(t.committee); if (I.role === 'pm') return (I.projects || []).includes(t.projectId); return false; }
+// A project manager edits their own projects' details, but not the name, section, goal or registration links.
+function isMyProject(id) { const I = window.IHT; return !!(I && I.role === 'pm' && (I.projects || []).includes(id)); }
+const PM_LOCKED = ['name', 'section', 'goal', 'families'];
 async function save(col, id, data, okMsg) {
   try { await S.db.collection(col).doc(id).set(data); say(okMsg); return true; }
   catch (e) { if (e && e.code === 'unavailable') { try { await new Promise((r) => setTimeout(r, 600 + Math.random() * 600)); await S.db.collection(col).doc(id).set(data); say(okMsg); return true; } catch (e2) { say(errText(e2), true); return false; } } say(errText(e), true); return false; }
@@ -1282,6 +1288,7 @@ let rq = 0; const schedule = () => { if (rq) return; rq = requestAnimationFrame(
     if (!db) { say('تعذر الوصول إلى بيانات الخطة. سجّل الدخول أو اطلب من الإدارة مشاركة الصفحة معك.', true); return; }
     S.db = db; S.canEdit = user ? await user.canEdit() : false;
     if (!S.canEdit && window.IHT && IHT.names && IHT.names.length) setTimeout(() => say(`تقدر تحدّث حالة مهام ${IHT.names.join('، ')} من جدول المهام.`), 1200);
+    if (!S.canEdit && window.IHT && IHT.role === 'pm' && IHT.projectNames.length) setTimeout(() => say(`تقدر تحدّث بيانات ${IHT.projectNames.join('، ')} وحالة مهامه من صفحة المشروع.`), 1200);
     claude.use('downloads').then((d) => { S.dl = d; }).catch(() => {});
     const onErr = (e) => { if (e && e.code !== 'revoked') say('انقطع تحديث البيانات. أعد فتح الصفحة.', true); };
     const sub = (name) => db.collection(name).onSnapshot((snap) => { S[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); S.loaded[name] = true; schedule(); }, onErr);

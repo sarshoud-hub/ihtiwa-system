@@ -14,13 +14,15 @@
   var V = '10.12.2';
   var meta = function (n) { var m = document.querySelector('meta[name="' + n + '"]'); return m ? m.content : ''; };
   var APP = meta('ihtiwa-app') || 'plan';
-  var ADMIN_ONLY = meta('ihtiwa-access') === 'admin';
+  // ihtiwa-access: 'admin' = admins only; 'admin pm' = admins and project managers; empty = every member.
+  var ACCESS = (meta('ihtiwa-access') || '').split(/\s+/).filter(Boolean);
+  var DENY = (meta('ihtiwa-deny') || '').split(/\s+/).filter(Boolean);
   // collections a leader may only read doc-by-doc (one per committee)
   var SCOPED = { com_rosters: true };
 
   var resolveReady; var ready = new Promise(function (r) { resolveReady = r; });
   var FB = null; // { app, auth, db, fs, au }
-  var IHT = window.IHT = { role: null, email: '', committees: [], names: [], app: APP, ready: ready };
+  var IHT = window.IHT = { role: null, email: '', committees: [], names: [], projects: [], projectNames: [], app: APP, ready: ready };
 
   // ---------- Firestore value encoding (Firestore cannot hold arrays inside arrays)
   function hasNested(v, inArr) {
@@ -155,16 +157,20 @@
     showGate('<h1>لا تملك صلاحية الدخول</h1><p>الحساب <b dir="ltr">' + email + '</b> غير مضاف في النظام. تواصل مع إدارة احتواء لإضافتك، ثم أعد المحاولة.</p><button class="iht-btn" id="iht-o" type="button">الدخول بحساب آخر</button>');
     card.querySelector('#iht-o').onclick = function () { FB.au.signOut(FB.auth); };
   }
+  var ROLE_LABEL = { admin: 'الإدارة', leader: 'قائد لجنة', pm: 'مدير مشروع' };
   function adminOnlyUI() {
-    showGate('<h1>هذه الصفحة للإدارة فقط</h1><p>صلاحيتك تشمل خطة 2027 وهيكل اللجان ونظام التسجيل للجنتك.</p><a class="iht-btn pri" href="index.html" style="text-decoration:none">العودة لنظام الإدارة</a>');
+    var scope = IHT.role === 'pm' ? 'صلاحيتك تشمل خطة 2027 ومهام مشروعك وإحصائياته وبنود ميزانيته.' : 'صلاحيتك تشمل خطة 2027 وهيكل اللجان ونظام التسجيل للجنتك.';
+    showGate('<h1>هذه الصفحة ليست ضمن صلاحيتك</h1><p>' + scope + '</p><a class="iht-btn pri" href="index.html" style="text-decoration:none">العودة لنظام الإدارة</a>');
   }
   function decorate() {
     var admin = IHT.role === 'admin';
-    document.querySelectorAll('[data-iht-admin]').forEach(function (x) { x.hidden = !admin; });
+    // data-iht-admin="pm" also shows the element to project managers
+    document.querySelectorAll('[data-iht-admin]').forEach(function (x) { var also = (x.getAttribute('data-iht-admin') || '').split(/\s+/); x.hidden = !(admin || also.indexOf(IHT.role) >= 0); });
+    if (IHT.role === 'pm') document.querySelectorAll('a[href="registration.html"]').forEach(function (x) { x.style.display = 'none'; });
     var host = document.querySelector('.bb-in') || document.querySelector('.side');
     if (!host || document.querySelector('.iht-me')) return;
     var me = document.createElement('div'); me.className = 'iht-me';
-    me.innerHTML = '<span class="iht-role">' + (admin ? 'الإدارة' : 'قائد لجنة') + '</span><b title="' + IHT.email + '">' + IHT.email + '</b><button type="button">خروج</button>';
+    me.innerHTML = '<span class="iht-role">' + (ROLE_LABEL[IHT.role] || '') + '</span><b title="' + IHT.email + '">' + IHT.email + '</b><button type="button">خروج</button>';
     me.querySelector('button').onclick = function () { FB.au.signOut(FB.auth).then(function () { location.reload(); }); };
     if (host.classList.contains('side')) { me.style.cssText = 'padding:10px 14px;flex-wrap:wrap'; var links = host.querySelector('.side-links'); host.insertBefore(me, links ? links.nextSibling : null); } else host.appendChild(me);
   }
@@ -195,10 +201,11 @@
         m[2].getDoc(m[2].doc(db, 'roles', email)).then(function (s) {
           var r = s.exists() ? s.data() : null;
           if (email === OWNER) r = { role: 'admin', committees: [], names: [] };
-          if (!r || (r.role !== 'admin' && r.role !== 'leader')) { deniedUI(email); return; }
-          IHT.role = r.role; IHT.email = email; IHT.committees = r.committees || []; IHT.names = r.names || []; IHT.uid = u.uid;
+          if (!r || !ROLE_LABEL[r.role]) { deniedUI(email); return; }
+          IHT.role = r.role; IHT.email = email; IHT.committees = r.role === 'leader' ? (r.committees || []) : []; IHT.names = r.role === 'leader' ? (r.names || []) : [];
+          IHT.projects = r.role === 'pm' ? (r.projects || []) : []; IHT.projectNames = r.role === 'pm' ? (r.projectNames || []) : []; IHT.uid = u.uid;
           decorate();
-          if (ADMIN_ONLY && r.role !== 'admin') { adminOnlyUI(); return; }
+          if (r.role !== 'admin' && ((ACCESS.length && ACCESS.indexOf(r.role) < 0) || DENY.indexOf(r.role) >= 0)) { adminOnlyUI(); return; }
           hideGate(); started = true; resolveReady(IHT);
         }, function (e) { deniedUI(email); });
       });
