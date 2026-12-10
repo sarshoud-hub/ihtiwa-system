@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="ihtiwa-app" content="budget"><meta name="ihtiwa-access" content="admin pm"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="logo.png"><style>html,body{margin:0;padding:0}body{font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="runtime.js"></script></head><body>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="ihtiwa-app" content="budget"><meta name="ihtiwa-access" content="admin"><meta name="robots" content="noindex,nofollow"><link rel="icon" href="logo.png"><style>html,body{margin:0;padding:0}body{font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="runtime.js"></script></head><body>
 <title>موازنة احتواء 2027</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Readex+Pro:wght@500;600;700&display=swap">
@@ -512,25 +512,6 @@ $('btn-up').addEventListener('click', () => openModal('رفع موازنة', (m,
   });
 }));
 
-// ---------- per-project copies for project managers
-// Each plan project gets byproject/<id> with the budget lines whose group matches its name, so a project manager reads only those.
-const normName = (s) => String(s || '').replace(/\s+/g, ' ').trim();
-let projCache = null, bypCache = null, syncT = null;
-function syncByProject(lines) { clearTimeout(syncT); syncT = setTimeout(() => doSync(lines).catch(() => {}), 1500); }
-async function doSync(lines) {
-  const R = window.IHT_RAW; if (!R) return;
-  if (!projCache) { const q = await R.fs.getDocs(R.fs.collection(R.db, 'plan_projects')); projCache = q.docs.map((d) => ({ id: d.id, name: normName(d.data().name) })); }
-  if (!bypCache) { const q = await R.fs.getDocs(R.fs.collection(R.db, 'budget_byproject')); bypCache = Object.fromEntries(q.docs.map((d) => [d.id, JSON.stringify(d.data().lines || [])])); }
-  const matchOf = (g) => { g = normName(g); if (!g) return null; return projCache.find((p) => p.name === g) || projCache.find((p) => p.name.startsWith(g) || g.startsWith(p.name)) || null; };
-  const by = Object.fromEntries(projCache.map((p) => [p.id, []]));
-  lines.filter((l) => l.section === 'project').forEach((l) => { const p = matchOf(l.group); if (p) by[p.id].push(l); });
-  for (const p of projCache) {
-    const js = JSON.stringify(by[p.id]); if (bypCache[p.id] === js || (!by[p.id].length && bypCache[p.id] === undefined)) continue;
-    await R.fs.setDoc(R.fs.doc(R.db, 'budget_byproject', p.id), { projectId: p.id, projectName: p.name, lines: by[p.id], updated: new Date().toISOString() });
-    bypCache[p.id] = js;
-  }
-}
-
 // ---------- boot
 document.querySelectorAll('.edit-only').forEach((x) => { x.hidden = true; });
 $('kpis').replaceChildren(el('div', 'جاري تحميل الموازنة…', 'note'));
@@ -541,24 +522,12 @@ if (!window.claude || !window.claude.use) { say('هذه الصفحة تعمل د
   if (!db) { say('تعذر الوصول إلى الموازنة. سجّل الدخول أو اطلب من الإدارة مشاركة الصفحة معك.', true); return; }
   S.db = db; S.canEdit = user ? await user.canEdit() : false;
   const onErr = (e) => { if (e && e.code !== 'revoked') say('انقطع تحديث البيانات. أعد فتح الصفحة.', true); };
-  const I = window.IHT || {};
-  if (I.role === 'pm') {
-    // A project manager reads only the lines of their own projects, kept in byproject/<projectId> by the admins' page.
-    $('t-hist').hidden = true;
-    const got = {}; const ids = I.projects || [];
-    const draw = () => { S.lines = ids.flatMap((id) => (got[id] && got[id].lines) || []).map((l) => ({ ...l })); S.meta = {}; renderAll();
-      $('sub').textContent = `بنود ${(I.projectNames || []).join('، ')} · ${S.lines.length} بنداً · للعرض فقط`;
-      if (!S.lines.length) $('kpis').replaceChildren(el('div', 'لا توجد بنود موازنة لمشروعك بعد.', 'empty')); };
-    if (!ids.length) { draw(); return; }
-    ids.forEach((id) => db.collection('byproject').doc(id).onSnapshot((d) => { got[id] = d.exists ? d.data() : null; draw(); }, onErr));
-    return;
-  }
   db.doc(DOC).onSnapshot((d) => {
     const v = d.exists ? d.data() : null;
     if (S.dirty || saving) return; // our own edit is on its way; keep local state
     S.lines = v && Array.isArray(v.lines) ? v.lines.map((l) => ({ ...l })) : []; S.meta = v || {};
     if (isEditing()) { S.pendingRender = true; return; }
-    renderAll(); if (S.canEdit && v) syncByProject(S.lines);
+    renderAll();
     if (!v) $('kpis').replaceChildren(el('div', S.canEdit ? 'لا توجد موازنة بعد. ارفع ملف الموازنة أو أضف أول بند.' : 'لم تُنشر الموازنة بعد.', 'empty'));
   }, onErr);
   db.collection('history').onSnapshot((s) => { S.hist = s.docs.map((d) => ({ id: d.id, ...d.data() })); if (S.tab === 'hist') renderHist(); }, onErr);

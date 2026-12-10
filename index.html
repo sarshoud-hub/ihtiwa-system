@@ -335,7 +335,7 @@ label.f.wide { grid-column: 1 / -1; }
     </div>
     <div class="side-sec side-links">
       <span class="side-lab">صفحات مرتبطة</span>
-      <a href="budget.html" data-iht-admin="pm" hidden>موازنة 2027</a>
+      <a href="budget.html" data-iht-admin hidden>موازنة 2027</a>
       <a href="committees.html">هيكل اللجان</a>
       <a href="registration.html">نظام التسجيل</a>
       <a href="admin.html" data-iht-admin hidden>الإعدادات والصلاحيات</a>
@@ -1133,9 +1133,9 @@ function openForm(kind, doc, preset) {
 }
 function errText(e) { const c = e && e.code; if (c === 'invalid_argument') return 'لا تملك صلاحية التعديل، أو أن البيانات غير صالحة.'; if (c === 'quota_exceeded') return 'امتلأت سعة قاعدة البيانات. احذف عناصر قديمة ثم أعد المحاولة.'; return 'تعذر الحفظ. تحقق من الاتصال وأعد المحاولة.'; }
 function canStatus(t) { const I = window.IHT; if (!I || !t) return false; if (I.role === 'leader') return (I.names || []).includes(t.committee); if (I.role === 'pm') return (I.projects || []).includes(t.projectId); return false; }
-// A project manager edits their own projects' details, but not the name, section, goal or registration links.
+// A project manager edits their own projects' details, but not the name, section, goal, budget or registration links.
 function isMyProject(id) { const I = window.IHT; return !!(I && I.role === 'pm' && (I.projects || []).includes(id)); }
-const PM_LOCKED = ['name', 'section', 'goal', 'families'];
+const PM_LOCKED = ['name', 'section', 'goal', 'families', 'budget'];
 async function save(col, id, data, okMsg) {
   try { await S.db.collection(col).doc(id).set(data); say(okMsg); return true; }
   catch (e) { if (e && e.code === 'unavailable') { try { await new Promise((r) => setTimeout(r, 600 + Math.random() * 600)); await S.db.collection(col).doc(id).set(data); say(okMsg); return true; } catch (e2) { say(errText(e2), true); return false; } } say(errText(e), true); return false; }
