@@ -434,7 +434,8 @@ if (!window.claude || !window.claude.use) { say('تعذر الوصول إلى ب
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
   claude.use('downloads').then((d) => { S.dl = d; }).catch(() => {});
   if (!db) { say('سجّل الدخول لعرض التقويم المعبّأ.', true); return; }
-  S.db = db; S.canEdit = user ? await user.canEdit() : false; render();
+  // Admins, committee leaders and project managers all fill the calendar, so projects can be placed without clashes.
+  const I = window.IHT; S.db = db; S.canEdit = !!(I && ['admin', 'leader', 'pm'].includes(I.role)) || (user ? await user.canEdit() : false); render();
   db.collection('days').onSnapshot((s) => { const o = {}; s.docs.forEach((d) => { o[d.id] = d.data(); }); S.docs = o; render(); }, () => say('انقطع تحديث التقويم. أعد فتح الصفحة.', true));
 })();
 })();
