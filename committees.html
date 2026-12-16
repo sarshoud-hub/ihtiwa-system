@@ -89,11 +89,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .board .bm { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .board .bp { font-size: .85rem; background: var(--accent-soft); color: var(--fg); border-radius: 999px; padding: 2px 12px; }
 .family { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; border: 1px solid var(--line); border-radius: var(--r); padding: 8px; background: var(--panel); min-width: 0; }
-@media (min-width: 760px) { .family { grid-column: span 2; } }
 .family .subs { display: grid; gap: 6px; border-top: 2px solid var(--muted); padding-top: 8px; min-width: 0; }
 .family .subs .coms { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px; }
 .family .subs .cnode { padding: 8px 10px; }
-.family .subh { font-size: .78rem; color: var(--muted); }
+.family .subh { font-size: .82rem; font-weight: 600; color: var(--muted); }
+.family .fparent { border-width: 2px; }
+.family .subs { border-top-style: dashed; }
 .coms { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 
 /* committee detail */
@@ -335,23 +336,19 @@ function renderOrg() {
       b.addEventListener('click', () => { S.sel = c.id; renderAll(); $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
       return b;
     };
-    // Equal-size cards. On wide screens a parent sits centred above its sub-committees,
-    // which take the row under it; on narrow screens everything flows and each sub-committee is tagged.
-    const COLS = 5;
+    // Committees without sub-committees sit as cards; a committee with sub-committees gets its own
+    // full-width block: the main committee on top, its branches listed underneath it.
     const parents = g.list.filter((c) => kids(c.id).length);
     const plain = g.list.filter((c) => !kids(c.id).length);
-    const need = plain.length + parents.reduce((s, p) => s + Math.max(1, kids(p.id).length), 0);
-    const canPlace = parents.length > 0 && need <= COLS;
-    if (canPlace) { grid.classList.add('placed'); grid.style.setProperty('--cols', COLS); }
-    const place = (elm, col, row, span) => { elm.style.setProperty('--gc', span ? `${col} / span ${span}` : String(col)); elm.style.setProperty('--gr', String(row)); return elm; };
-    let col = 1;
-    plain.forEach((c) => { const n = node(c); grid.append(canPlace ? place(n, col++, 1) : n); });
-    let end = COLS;
+    plain.forEach((c) => grid.append(node(c)));
     parents.forEach((p) => {
-      const ch = kids(p.id); const w = Math.max(1, ch.length); const start = canPlace ? end - w + 1 : 0; end -= w;
-      const pn = node(p); grid.append(canPlace ? place(pn, start + Math.floor((w - 1) / 2), 1) : pn);
-      if (canPlace) { const br = el('div', null, 'bracket'); br.style.setProperty('--span', w); grid.append(place(br, start, 2, w)); }
-      ch.forEach((x, i) => { const n = node(x); n.prepend(el('span', `تحت ${p.name}`, 'kidtag')); grid.append(canPlace ? place(n, start + i, 3) : n); });
+      const ch = kids(p.id).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+      const fam = el('div', null, 'family');
+      const pn = node(p); pn.classList.add('fparent'); fam.append(pn);
+      const subs = el('div', null, 'subs');
+      subs.append(el('div', `اللجان المتفرعة من ${p.name} (${ch.length})`, 'subh'));
+      const sg = el('div', null, 'coms'); ch.forEach((x) => sg.append(node(x))); subs.append(sg);
+      fam.append(subs); grid.append(fam);
     });
     box.append(grid); wrap.append(box);
   });
